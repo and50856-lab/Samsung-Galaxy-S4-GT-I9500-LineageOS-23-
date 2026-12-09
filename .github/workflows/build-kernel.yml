@@ -1,0 +1,123 @@
+name: Build kernel (GT-I9500 / ja3gxx)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "Репозиторий с исходниками ядра (owner/name)"
+        required: true
+        default: "exynos5410/android_kernel_samsung_exynos5410"
+      kernel_ref:
+        description: "Ветка, тег или SHA ядра"
+        required: true
+        default: "cm-14.1"
+      defconfig:
+        description: "Defconfig из arch/arm/configs"
+        required: true
+        default: "lineageos_ja3gxx_defconfig"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-kernel.yml"
+      - "kernel-*.patch"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kernel:
+    name: zImage + modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCH: arm
+      CROSS_COMPILE: ${{ github.workspace }}/toolchain/bin/arm-linux-androideabi-
+      KERNEL_REPO: ${{ inputs.kernel_repo || 'exynos5410/android_kernel_samsung_exynos5410' }}
+      KERNEL_REF: ${{ inputs.kernel_ref || 'cm-14.1' }}
+      DEFCONFIG: ${{ inputs.defconfig || 'lineageos_ja3gxx_defconfig' }}
+    steps:
+      - name: Checkout this repository (for patches)
+        uses: actions/checkout@v6
+        with:
+          path: self
+
+      - name: Checkout kernel source
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ inputs.kernel_repo || 'exynos5410/android_kernel_samsung_exynos5410' }}
+          ref: ${{ inputs.kernel_ref || 'cm-14.1' }}
+          path: kernel
+          fetch-depth: 1
+
+      - name: Checkout GCC 4.9 toolchain
+        uses: actions/checkout@v6
+        with:
+          repository: LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9
+          ref: cm-14.1
+          path: toolchain
+          fetch-depth: 1
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc lzop
+
+      - name: Apply kernel-*.patch from repo root
+        working-directory: kernel
+        run: |
+          shopt -s nullglob
+          for p in "$GITHUB_WORKSPACE"/self/kernel-*.patch; do
+            echo "Applying $p"
+            git apply --whitespace=nowarn "$p"
+          done
+
+      - name: Configure
+        working-directory: kernel
+        run: |
+          "${CROSS_COMPILE}gcc" --version | sed -n 1p
+          make "$DEFCONFIG"
+
+      - name: Build zImage
+        working-directory: kernel
+        run: make -j"$(nproc)" zImage 2>&1 | tee "$GITHUB_WORKSPACE/build-zImage.log"
+
+      # Модули пока не проверялись, поэтому их сбой не валит весь прогон.
+      - name: Build modules
+        continue-on-error: true
+        working-directory: kernel
+        run: make -j"$(nproc)" modules 2>&1 | tee "$GITHUB_WORKSPACE/build-modules.log"
+
+      - name: Collect results
+        if: always()
+        run: |
+          mkdir -p dist
+          [ -f kernel/arch/arm/boot/zImage ] && cp kernel/arch/arm/boot/zImage dist/
+          [ -f kernel/.config ] && cp kernel/.config dist/config
+          cp build-*.log dist/ 2>/dev/null || true
+          {
+            echo "### Kernel build"
+            echo "- Source: \`$KERNEL_REPO\` @ \`$KERNEL_REF\` ($(git -C kernel rev-parse --short HEAD))"
+            echo "- Defconfig: \`$DEFCONFIG\`"
+            echo "- Toolchain: $("${CROSS_COMPILE}gcc" --version | sed -n 1p)"
+            if [ -f dist/zImage ]; then
+              echo "- zImage: $(du -h dist/zImage | cut -f1)"
+            else
+              echo "- zImage: **not built**, see build-zImage.log"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ja3gxx-kernel
+          path: dist/
+          if-no-files-found: warn
+          retention-days: 14
