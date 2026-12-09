@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Local manifest для базы GT-I9500 (ja3gxx) на ветке cm-14.1 (Android 7.1).
+  Это ОПОРНАЯ точка, а не конфигурация для LineageOS 23: деревья ниже не
+  адаптированы под новые версии Android. Все репозитории проверены на
+  существование ветки cm-14.1, сборка полного образа НЕ проверялась.
+  Использование (на машине с достаточными ресурсами):
+    cp ja3gxx-cm14.1.xml .repo/local_manifests/
+    repo sync
+-->
+<manifest>
+  <remote name="gh" fetch="https://github.com" />
+
+  <project name="exynos5410/android_device_samsung_ja3gxx"
+           path="device/samsung/ja3gxx" remote="gh" revision="cm-14.1" />
+  <project name="exynos5410/android_device_samsung_exynos5410-common"
+           path="device/samsung/exynos5410-common" remote="gh" revision="cm-14.1" />
+  <project name="exynos5410/android_kernel_samsung_exynos5410"
+           path="kernel/samsung/exynos5410" remote="gh" revision="cm-14.1" />
+  <project name="exynos5410/proprietary_vendor_samsung"
+           path="vendor/samsung" remote="gh" revision="cm-14.1" />
+  <project name="exynos5410/android_hardware_samsung_slsi-cm_exynos5410"
+           path="hardware/samsung_slsi-cm/exynos5410" remote="gh" revision="cm-14.1" />
+
+  <project name="LineageOS/android_hardware_samsung"
+           path="hardware/samsung" remote="gh" revision="cm-14.1" />
+  <project name="LineageOS/android_hardware_samsung_slsi-cm_exynos"
+           path="hardware/samsung_slsi-cm/exynos" remote="gh" revision="cm-14.1" />
+  <project name="LineageOS/android_hardware_samsung_slsi-cm_exynos5"
+           path="hardware/samsung_slsi-cm/exynos5" remote="gh" revision="cm-14.1" />
+  <project name="LineageOS/android_hardware_samsung_slsi-cm_openmax"
+           path="hardware/samsung_slsi-cm/openmax" remote="gh" revision="cm-14.1" />
+  <project name="LineageOS/android_external_stlport"
+           path="external/stlport" remote="gh" revision="cm-14.1" />
+  <project name="LineageOS/android_packages_apps_SamsungServiceMode"
+           path="packages/apps/SamsungServiceMode" remote="gh" revision="cm-14.1" />
+</manifest>
