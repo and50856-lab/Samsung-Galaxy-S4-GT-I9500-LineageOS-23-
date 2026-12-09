@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   kernel:
-    name: zImage + modules
+    name: zImage
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
@@ -88,11 +88,16 @@ jobs:
         working-directory: kernel
         run: make -j"$(nproc)" zImage 2>&1 | tee "$GITHUB_WORKSPACE/build-zImage.log"
 
-      # Модули пока не проверялись, поэтому их сбой не валит весь прогон.
-      - name: Build modules
-        continue-on-error: true
+      # В defconfig для ja3gxx модули ядра выключены (CONFIG_MODULES не задан),
+      # поэтому шаг сработает только если их когда-нибудь включат.
+      - name: Build modules (only if enabled)
         working-directory: kernel
-        run: make -j"$(nproc)" modules 2>&1 | tee "$GITHUB_WORKSPACE/build-modules.log"
+        run: |
+          if grep -q '^CONFIG_MODULES=y' .config; then
+            make -j"$(nproc)" modules 2>&1 | tee "$GITHUB_WORKSPACE/build-modules.log"
+          else
+            echo "CONFIG_MODULES is disabled in $DEFCONFIG, skipping modules."
+          fi
 
       - name: Collect results
         if: always()
